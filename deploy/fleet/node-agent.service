@@ -1,0 +1,53 @@
+# Fleet node agent — systemd unit template for a contributor machine.
+#
+# Install (on the CONTRIBUTOR's machine, after CONTRIBUTOR_GUIDE.md steps
+# 1–2 — the host is prepared and this machine can reach the hub):
+#
+#   sudo cp deploy/fleet/node-agent.mjs /usr/local/bin/fleet-node-agent.mjs
+#   sudo cp deploy/fleet/node-agent.service /etc/systemd/system/fleet-node-agent.service
+#   sudoedit /etc/systemd/system/fleet-node-agent.service   # set the env below
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now fleet-node-agent
+#
+# Stop / leave the fleet:
+#   sudo systemctl disable --now fleet-node-agent
+#   sudo rm /var/lib/fleet-node-agent/fleet-node-token.json
+#   …and ask the hub owner to revoke the node (fleet_revoke_node).
+#
+# The agent opens no listeners. The hub reaches this machine's Android
+# containers only through the SSH tunnel the hub owner establishes.
+
+[Unit]
+Description=Virtual Mobile fleet node agent (contributor node)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# The hub's base URL as reachable FROM THIS MACHINE (a LAN address, a
+# private-network address, or a tunnel the owner arranged — never put a
+# credential in this file beyond the enrolment token below).
+Environment=HUB_URL=http://127.0.0.1:3000
+# The shared enrolment secret the hub owner gave you. Needed only for the
+# FIRST enrolment; the issued per-node token is then stored in the token
+# file (0600) and this can be removed.
+Environment=FLEET_ENROLLMENT_TOKEN=
+Environment=NODE_ID=
+Environment=NODE_LABEL=
+Environment=NODE_KIND=redroid
+Environment=DOCKER_URL=http://127.0.0.1:2375
+Environment=NODE_TOKEN_FILE=/var/lib/fleet-node-agent/fleet-node-token.json
+Environment=AGENT_HEARTBEAT_MS=60000
+StateDirectory=fleet-node-agent
+WorkingDirectory=/var/lib/fleet-node-agent
+ExecStart=/usr/bin/node /usr/local/bin/fleet-node-agent.mjs
+Restart=on-failure
+RestartSec=10
+# The agent needs to probe Docker (/var/run/docker.sock via the docker CLI)
+# and /dev/kvm; run it as a user in the docker group in production. The
+# template runs as root for simplicity on a single-purpose contributor box;
+# tighten User= on shared machines.
+User=root
+
+[Install]
+WantedBy=multi-user.target

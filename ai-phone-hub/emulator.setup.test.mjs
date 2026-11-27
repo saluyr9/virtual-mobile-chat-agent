@@ -1,0 +1,9 @@
+// Tests the SAFETY behaviour of scripts/setup-emulator-host.sh by running it for real on this machine. It does NOT test a successful
+// install (that needs network + a virtualization-capable host and has never been run).
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {spawnSync} from 'node:child_process';
+const sh=(args,env={})=>{const home=fs.mkdtempSync(path.join(os.tmpdir(),'setup-home-'));const r=spawnSync('bash',['scripts/setup-emulator-host.sh',...args],{cwd:import.meta.dirname,env:{PATH:process.env.PATH,HOME:home,...env},encoding:'utf8',timeout:30000});return{...r,home}};
+test('[REAL SCRIPT RUN] installer script is syntactically valid bash',()=>{assert.equal(spawnSync('bash',['-n','scripts/setup-emulator-host.sh'],{cwd:import.meta.dirname}).status,0)});
+test('[REAL SCRIPT RUN] --check reports this machine truthfully (exit 3 without /dev/kvm, 0 with it) and changes nothing',()=>{if(process.platform!=='linux')return;const r=sh(['--check']);const kvm=fs.existsSync('/dev/kvm');assert.equal(r.status,kvm?0:3,r.stdout+r.stderr);if(!kvm)assert.match(r.stdout,/\/dev\/kvm does not exist/);assert.deepEqual(fs.readdirSync(r.home),[],'--check must not create anything')});
+test('[REAL SCRIPT RUN] never installs without explicit licence acceptance (and makes no network call before that)',()=>{const r=sh(['--skip-virt-check']);assert.equal(r.status,2);assert.match(r.stdout,/licences must be accepted by you/);assert.deepEqual(fs.readdirSync(r.home),[])});
+test('[REAL SCRIPT RUN] refuses on a host without virtualization even when licences are accepted',()=>{if(process.platform!=='linux'||fs.existsSync('/dev/kvm'))return;const r=sh(['--accept-licenses']);assert.equal(r.status,3);assert.deepEqual(fs.readdirSync(r.home),[])});
+test('[REAL SCRIPT RUN] unknown options are rejected',()=>{assert.equal(sh(['--wat']).status,64)});

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtual Mobile Chat Agent — open-source Android device fleet</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1a1d21; background: #f7f8f9; line-height: 1.55; }
+  main { max-width: 760px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; margin-bottom: .25rem; }
+  h2 { font-size: 1.2rem; margin-top: 2.25rem; border-bottom: 1px solid #dde1e5; padding-bottom: .3rem; }
+  .tag { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .02em; padding: .1rem .45rem; border-radius: .6rem; vertical-align: middle; margin-left: .4rem; }
+  .done { background: #e2f2e4; color: #1d6b2a; }
+  .pending { background: #fdf0d5; color: #8a5a00; }
+  .sim { background: #e8e4f5; color: #4b3a8a; }
+  li { margin: .35rem 0; }
+  .card { background: #fff; border: 1px solid #dde1e5; border-radius: .5rem; padding: 1rem 1.25rem; margin-top: 1rem; }
+  footer { margin-top: 3rem; font-size: .85rem; color: #5a6169; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Virtual Mobile Chat Agent</h1>
+  <p>An open-source (MIT) hub that turns ordinary Linux machines into a
+  fleet of <strong>real, controllable Android devices</strong> for app
+  testing and automation — orchestrated by an AI agent through an MCP
+  bridge, with chat-first control, a durable task scheduler, and honest
+  capacity accounting.</p>
+
+  <h2>What works today</h2>
+  <ul>
+    <li>AI Phone Hub: accounts, phone inventory, durable DB-backed task scheduler, MCP bridge <span class="tag done">implemented + tested</span></li>
+    <li>Fleet layer: node registry, contributor node agent with consent-first enrolment, hashed per-node credentials, heartbeats with backoff, instant revocation <span class="tag done">implemented + tested</span></li>
+    <li>Capacity estimator &amp; planner that refuse to promise devices a host cannot run <span class="tag done">implemented + tested</span></li>
+    <li>Account-test workflow engine with synthetic test identities, recording/replay, and a hard human-handoff rule on verification screens <span class="tag done">implemented + tested</span></li>
+    <li>Node doctor: a read-only pre-enrolment audit of any candidate machine <span class="tag done">implemented + tested</span></li>
+  </ul>
+
+  <h2>Device providers</h2>
+  <ul>
+    <li><strong>Redroid fleet nodes</strong> — real Android containers on your own/sponsored Linux hosts <span class="tag done">code complete</span> <span class="tag pending">awaiting first live node</span></li>
+    <li><strong>ADB / remote ADB</strong> — Genymotion, Samsung Remote Test Lab, device tunnels <span class="tag done">code complete</span> <span class="tag pending">needs an account/endpoint</span></li>
+    <li><strong>VSPhone</strong> — cloud phones via their native API <span class="tag done">code complete</span> <span class="tag pending">needs an account</span></li>
+    <li><strong>Oracle Cloud</strong> — Redroid on your own OCI instance over SSH tunnels <span class="tag done">code complete</span> <span class="tag pending">needs an account</span></li>
+    <li><strong>Appium device clouds</strong> — session-based real devices (BrowserStack / Sauce Labs / LambdaTest) for the test engine <span class="tag done">code complete</span> <span class="tag pending">needs programme access</span></li>
+    <li><strong>Simulator</strong> — development only, always labelled <span class="tag sim">simulated</span></li>
+  </ul>
+  <p>No live fleet exists yet: every provider is tested against
+  fake/stub transports running the real code paths, and the first
+  external node is Phase 3 of the <a href="../ROADMAP.md">roadmap</a>.
+  We publish that status plainly rather than claim capacity we do not
+  have.</p>
+
+  <div class="card">
+    <h2 style="margin-top:0; border:0;">Sponsor the first node</h2>
+    <p>The software is done; the project needs its first machine. We are
+    looking for one KVM VM (8–16 GB RAM, root, Ubuntu 24.04, able to load
+    <code>binder_linux</code>), or device-testing programme access, or a
+    donated machine joining as a revocable contributor node. Sponsors
+    are acknowledged here and in the README. Details, the security
+    posture and the exit plan: <a href="../SPONSORSHIP.md">SPONSORSHIP.md</a>.</p>
+  </div>
+
+  <h2>Links</h2>
+  <ul>
+    <li><a href="../README.md">README</a> — quick start and architecture</li>
+    <li><a href="../ROADMAP.md">Roadmap</a> — phases with honest status</li>
+    <li><a href="../SPONSORSHIP.md">Sponsorship</a> — the ask and prepared (unsubmitted) draft applications</li>
+    <li><a href="../ai-phone-hub/FLEET.md">Fleet documentation</a></li>
+    <li><a href="../ai-phone-hub/PROVIDER.md">Provider contract and provider docs</a></li>
+    <li><a href="../LICENSE">MIT License</a></li>
+  </ul>
+
+  <footer>Virtual Mobile Chat Agent contributors · MIT License · Status labels on this page are kept honest: “code complete” means implemented and covered by the automated test suite in the repository, not yet run on live third-party infrastructure.</footer>
+</main>
+</body>
+</html>

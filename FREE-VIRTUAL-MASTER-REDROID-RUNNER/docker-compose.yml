@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  # Real Android AOSP Container
+  redroid:
+    image: redroid/redroid:13.0.0-latest
+    container_name: virtual-master-redroid
+    restart: always
+    privileged: true
+    ports:
+      # Bound to localhost for security (outbound agent bridges access)
+      - "127.0.0.1:5555:5555"
+    volumes:
+      - /var/data/virtual_master_android:/data
+    command:
+      - androidboot.hardware=mt6885
+      - ro.secure=0
+      - ro.boot.hwc=drm_minigbm
+      - ro.opengles.version=196610
+    healthcheck:
+      test: ["CMD-SHELL", "getprop sys.boot_completed | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 25
+      start_period: 20s
+
+  # Secure Outbound Pairing Agent
+  fvm-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: virtual-master-agent
+    restart: always
+    depends_on:
+      redroid:
+        condition: service_healthy
+    network_mode: host
+    environment:
+      - WEB_CONTROLLER_URL=${WEB_CONTROLLER_URL:-https://ais-dev-d7elwvtatezzk6lv76ou7q-635343190507.asia-northeast1.run.app}
+      - PAIRING_TOKEN=${PAIRING_TOKEN:-fvm-master-token-auto}
+      - DEVICE_ID=${DEVICE_ID:-redroid-compose-1}
+      - ADB_TARGET=127.0.0.1:5555

@@ -1,0 +1,9 @@
+ALTER TABLE accounts ADD COLUMN oauth_state TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_verifier TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_expires BIGINT;
+ALTER TABLE accounts ADD COLUMN oauth_access TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_refresh TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_subject TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_email TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_issuer TEXT;
+ALTER TABLE accounts ADD COLUMN oauth_started BIGINT;

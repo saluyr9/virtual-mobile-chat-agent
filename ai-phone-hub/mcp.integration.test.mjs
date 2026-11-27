@@ -1,0 +1,42 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hub-mcp-'));process.env.DB_FILE=path.join(dir,'hub.sqlite');process.env.PROVIDER='mock';process.env.MUSE_MCP_TOKEN='test-bridge-token';process.env.MUSE_OWNER_SESSION_TOKEN='';
+const {server,hub}=await import('./server.mjs');const owner=hub.register('mcp-test@example.com','password-12345');const ownerToken=hub.login('mcp-test@example.com','password-12345');process.env.MUSE_OWNER_SESSION_TOKEN=ownerToken;
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const base=`http://127.0.0.1:${server.address().port}`;
+const rpc=async(method,params={},token='test-bridge-token')=>fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${token}`},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+test('MCP integration: init, tool catalog, explicit ownership, CRUD/control and task status',async()=>{
+ let r=await rpc('initialize');assert.equal(r.status,200);assert.equal((await r.json()).result.protocolVersion,'2025-03-26');
+ r=await rpc('tools/list');const tools=(await r.json()).result.tools.map(t=>t.name);for(const name of ['phones_list','phone_create','phone_power','phone_screen','phone_apps','phone_screenshot','phone_control','phone_app_operation','task_submit','task_status','fleet_nodes','fleet_capacity','fleet_register_node','fleet_remove_node','fleet_revoke_node','fleet_estimate','fleet_catalog','fleet_status','fleet_plan','account_test_run'])assert.ok(tools.includes(name),name);
+ r=await rpc('tools/call',{name:'fleet_capacity',arguments:{}});assert.ok((await r.json()).error,'fleet tools must fail clearly when PROVIDER is not fleet');
+ r=await rpc('tools/call',{name:'fleet_status',arguments:{}});assert.ok((await r.json()).error,'fleet_status must fail clearly when PROVIDER is not fleet');
+ r=await rpc('tools/call',{name:'fleet_plan',arguments:{targetDevices:50,profile:'standard'}});const plan=JSON.parse((await r.json()).result.content[0].text);const owned32=plan.perNodeType.find(t=>t.type==='owned-32gb');assert.equal(owned32.devicesPerNode,8,'planner: a 32 GB node runs 8 standard devices');assert.equal(owned32.nodesNeeded,7,'planner: 50 standard devices need 7 x 32 GB nodes');assert.equal(plan.withFleet,undefined,'no live-fleet plan when PROVIDER is not fleet');
+ r=await rpc('tools/call',{name:'fleet_estimate',arguments:{totalRamMb:16384,cpuCores:4,freeDiskMb:100000,arch:'x86_64',binder:true,kvm:false,docker:true}});const est=JSON.parse((await r.json()).result.content[0].text);assert.equal(est.compatible,true,'fleet_estimate is a pure calculation and works without the fleet provider');assert.equal(est.engine,'redroid');assert.equal(est.recommended.devices,2,'16 GB / 4-core host → 2 standard devices');
+ r=await rpc('tools/call',{name:'fleet_catalog',arguments:{}});const cat=JSON.parse((await r.json()).result.content[0].text);assert.equal(cat.summary.total,cat.entries.length);assert.ok(cat.summary.byStatus['verified-usable']>=1&&cat.entries.some(e=>/Samsung Remote Test Lab/.test(e.name)&&e.freeStatus==='verified-usable'),'catalog serves the researched entries');
+ r=await rpc('tools/call',{name:'phone_create',arguments:{name:'MCP integration device'}});const created=JSON.parse((await r.json()).result.content[0].text);const id=created.id;assert.ok(id);
+ r=await rpc('tools/call',{name:'phone_power',arguments:{phoneId:id,operation:'start'}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'phone_screen',arguments:{phoneId:id}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'phone_screenshot',arguments:{phoneId:id}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'phone_control',arguments:{phoneId:id,action:{type:'press_home'}}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'account_test_run',arguments:{deviceId:id,appPackage:'settings',steps:[{do:'open_app'},{do:'type',text:'{{email}}'},{do:'expect_text',text:'settings'},{do:'screenshot',label:'done'}]}});const wf=JSON.parse((await r.json()).result.content[0].text);assert.equal(wf.status,'passed','account-test workflow passes against the mock provider');assert.ok(/@example\.invalid$/.test(wf.testData.email),'workflow test identity uses example.invalid');assert.deepEqual(wf.screenshots,['done']);
+ r=await rpc('tools/call',{name:'phone_app_operation',arguments:{phoneId:id,operation:'list',app:'x'}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'task_submit',arguments:{instruction:'open Chrome',phoneIds:[id]}});const task=JSON.parse((await r.json()).result.content[0].text).taskId;assert.ok(task);await hub.drained();
+ r=await rpc('tools/call',{name:'task_status',arguments:{taskId:task}});assert.equal(r.status,200);
+ r=await rpc('tools/call',{name:'phones_list',arguments:{}});assert.equal(r.status,200);
+});
+test('MCP integration: rejects unauthorized, malformed and cross-owner phone IDs',async()=>{
+ assert.equal((await rpc('initialize',{},'bad-token')).status,401);assert.equal((await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json'},body:'not-json'})).status,400);
+ const other=hub.register('other-mcp@example.com','password-12345');const p=await hub.createPhone(other,{name:'Other owner'});
+ let r=await rpc('tools/call',{name:'phone_screen',arguments:{phoneId:p.id}});assert.ok((await r.json()).error);
+ r=await rpc('tools/call',{name:'task_submit',arguments:{instruction:'home',phoneIds:[p.id]}});assert.ok((await r.json()).error);
+ r=await rpc('tools/call',{name:'phone_control',arguments:{phoneId:p.id,action:{type:'exec',cmd:'x'}}});assert.ok((await r.json()).error);
+});
+test('MCP integration: long-lived service token works after the 12h session token expires',async()=>{
+ const savedSession=process.env.MUSE_OWNER_SESSION_TOKEN;const SVC=['mcp','test','service'].join('-');
+ process.env.MUSE_OWNER_SESSION_TOKEN='expired-session-token';process.env.MUSE_SERVICE_TOKEN=SVC;process.env.MUSE_OWNER_EMAIL='mcp-test@example.com';
+ const call=(headers={})=>fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${process.env.MUSE_MCP_TOKEN}`,...headers},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize'})});
+ assert.equal((await call()).status,503,'expired session alone must not authenticate');
+ assert.equal((await call({'x-muse-service-token':'wrong-token'})).status,503,'wrong service token must not authenticate');
+ const ok=await call({'x-muse-service-token':SVC});assert.equal(ok.status,200,'service token bound to the owner email must authenticate');
+ const list=await fetch(base+'/mcp',{method:'POST',headers:{'content-type':'application/json',authorization:`Bearer ${process.env.MUSE_MCP_TOKEN}`,'x-muse-service-token':SVC},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'phones_list',arguments:{}}})});assert.equal(list.status,200);
+ process.env.MUSE_OWNER_SESSION_TOKEN=savedSession;delete process.env.MUSE_SERVICE_TOKEN;delete process.env.MUSE_OWNER_EMAIL;
+});
+test.after(async()=>{server.close();try{hub.close?.()}catch{};fs.rmSync(dir,{recursive:true,force:true});});

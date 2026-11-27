@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "AI Phone Hub",
+    "slug": "ai-phone-hub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.aiphonehub.mobile"
+    },
+    "extra": {
+      "apiBaseUrl": "http://10.0.2.2:3000"
+    }
+  }
+}

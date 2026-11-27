@@ -1,0 +1,8 @@
+node_modules/
+ai-engine/dist/
+data/
+.engine_memory.json
+.env
+*.db
+*.db-shm
+*.db-wal

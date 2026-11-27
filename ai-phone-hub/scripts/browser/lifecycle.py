@@ -1,0 +1,41 @@
+# Browser walkthrough of the REAL device lifecycle UI against the fake emulator toolchain (PROVIDER=emufake). It checks what the UI shows and
+# when, NOT that Android boots. usage: python3 lifecycle.py http://localhost:PORT  (server needs PROVIDER=emufake PROVIDER_MODULE=test-support/emulator-fake-fixture.mjs EMU_FAKE_FAIL_FILE=/tmp/emu-fail)
+import sys,os
+BASE=sys.argv[1];FAIL=os.environ.get('EMU_FAKE_FAIL_FILE','/tmp/emu-fail')
+from playwright.sync_api import sync_playwright
+errs=[];problems=[]
+def check(c,m):
+    if not c: problems.append(m)
+with sync_playwright() as p:
+    b=p.chromium.launch()
+    for vp in ({'width':390,'height':800},{'width':1280,'height':800}):
+        if os.path.exists(FAIL): os.remove(FAIL)
+        pg=b.new_page(viewport=vp);pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.goto(BASE+'/');pg.fill('#em',f"lc{vp['width']}@x.io");pg.fill('#pw','password-lc-test');pg.click('#rg');pg.wait_for_selector('.app')
+        pg.click('#nav >> text=Phones') if vp['width']>800 else pg.click('#bn >> text=Phones')
+        pg.click('#np2');pg.fill('#nn','Emu');pg.click('#ok');pg.wait_for_selector('text=Emu')
+        pg.click('[data-on]')
+        pg.wait_for_selector('.badge:has-text("Stopped")')
+        check(pg.locator('.badge:has-text("TEST FIXTURE")').count()==1,'provider label missing')
+        pg.click('[data-p=start]')
+        pg.wait_for_selector('.badge:has-text("Starting")',timeout=3000)
+        check(pg.locator('[data-p=start]').is_disabled(),'Start must be disabled while starting')
+        check(pg.locator('[data-p=restart]').is_disabled(),'Restart must be disabled while starting')
+        check('Cancel start' in pg.inner_text('[data-p=stop]'),'Stop should offer to cancel a boot')
+        check('waiting for Android to finish booting' in pg.inner_text('#v'),'starting explanation missing')
+        check(pg.locator('#ci').is_disabled(),'instructions must be disabled until running')
+        pg.wait_for_selector('.badge:has-text("Running")',timeout=15000)
+        check(not pg.locator('[data-c=press_home]').is_disabled(),'controls enabled once running')
+        check(pg.locator('[data-p=start]').is_disabled(),'Start disabled while running')
+        pg.click('[data-p=stop]');pg.wait_for_selector('.badge:has-text("Stopped")',timeout=15000)
+        open(FAIL,'w').write('1')
+        pg.click('[data-p=start]');pg.wait_for_selector('.badge:has-text("Failed")',timeout=20000)
+        txt=pg.inner_text('#v');check('exited before Android finished booting' in txt,'failure reason must be shown');check('FATAL' in txt,'emulator output must be shown in the reason')
+        check(not pg.locator('[data-p=start]').is_disabled(),'a failed phone can be started again')
+        os.remove(FAIL);pg.click('[data-p=start]');pg.wait_for_selector('.badge:has-text("Running")',timeout=20000)
+        check('exited before Android' not in pg.inner_text('#v'),'old failure reason must disappear')
+        check(pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),f"horizontal overflow at {vp['width']}px")
+        pg.close()
+    b.close()
+print('ERRORS',errs)
+print('PROBLEMS:',problems or 'none')

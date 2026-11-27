@@ -1,0 +1,14 @@
+ALTER TABLE targets ADD COLUMN queued_at INT;
+ALTER TABLE targets ADD COLUMN not_before INT;
+ALTER TABLE targets ADD COLUMN lease_owner TEXT;
+ALTER TABLE targets ADD COLUMN lease_until INT;
+ALTER TABLE targets ADD COLUMN lease_token TEXT;
+ALTER TABLE targets ADD COLUMN cancel_requested INT DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN paused INT DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN concurrency INT;
+ALTER TABLE phones ADD COLUMN cooldown_until INT DEFAULT 0;
+ALTER TABLE phones ADD COLUMN last_active INT DEFAULT 0;
+CREATE TABLE IF NOT EXISTS user_flags(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,paused INT DEFAULT 0,stopped INT DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_targets_running_phone ON targets(phone_id) WHERE status='running';
+CREATE INDEX IF NOT EXISTS idx_targets_claim ON targets(status,queued_at);
+CREATE INDEX IF NOT EXISTS idx_targets_lease ON targets(status,lease_until);

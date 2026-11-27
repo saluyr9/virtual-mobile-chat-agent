@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {RateLimiter} from './ratelimit.mjs';
+test('rate limiter: limits per key per window, resets next window, and memory stays bounded',()=>{let t=0;const r=new RateLimiter({limit:3,windowMs:1000,clock:()=>t});for(let i=1;i<=3;i++)assert.equal(r.hit('a').limited,false);assert.equal(r.hit('a').limited,true);assert.equal(r.hit('b').limited,false);t=1000;assert.equal(r.hit('a').limited,false);
+ for(let w=2;w<5000;w++){t=w*1000;for(let k=0;k<3;k++)r.hit('ip'+k+'-'+w)}assert.ok(r.size<=3,'old windows must be dropped, size='+r.size)});
